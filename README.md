@@ -1,250 +1,102 @@
-# 🏛️ VenueScraper AI
+# VenueScraper AI
 
-**An intelligent web scraper for wedding venues using AI-powered data extraction**
+Turns wedding venue listing pages into a clean CSV file. A language model reads the page the
+way a person would, so there are no page-specific selectors to rewrite when a site changes
+its design.
 
-VenueScraper AI is a Python-based web scraping tool that uses Crawl4AI and Groq's LLM to intelligently extract wedding venue information from venue listing websites. It automatically navigates through paginated results and saves structured venue data to CSV files.
+**Built with:** Python, Crawl4AI, Playwright, Groq (GPT-OSS 120B), Pydantic, asyncio
 
-## ✨ Features
-
-- 🤖 **AI-Powered Extraction**: Uses Groq's DeepSeek R1 model for intelligent data parsing
-- 🌐 **Smart Web Crawling**: Built on Crawl4AI with Playwright for robust navigation
-- 📄 **Automatic Pagination**: Handles multi-page venue listings automatically
-- 💾 **CSV Export**: Saves extracted venue data in structured CSV format
-- 🛡️ **Anti-Detection**: Configured with realistic browser headers and stealth features
-- ⚡ **Async Processing**: High-performance asynchronous web scraping
-
-## 🎯 Supported Sites
-
-- **Venuelook.com** - Mumbai banquet halls (currently configured)
-- **Weddingz.in** - Wedding venues across India
-- **The Knot** - Wedding venues (configurable)
-
-## 📋 Prerequisites
-
-- Python 3.8+
-- Windows 10/11 (tested on Windows)
-- Groq API key
-
-## 🚀 Quick Start
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/yourusername/venuescraper-ai.git
-cd venuescraper-ai
+```text
+listing page ──> browser ──> plain text ──> small pieces ──> Groq model
+                                                                 │
+CSV file <── merge duplicates <── check against the page <───────┘
 ```
 
-### 2. Set Up Virtual Environment
+## What makes it reliable
+
+- **Catches invented venues.** Language models sometimes fill gaps with believable entries. A
+  venue is saved only if its name really appears on the page. Anything left out is listed
+  with the reason.
+- **Knows when to stop.** Some sites ignore the page number and show the same venues again.
+  The scraper notices when a page adds nothing new and moves on.
+- **Merges repeats.** Pieces of a page overlap so no venue is cut in half. Copies are combined,
+  and each fills in what the other was missing.
+- **Works within Groq's limits.** Pages are split up, and refused requests are retried.
+- **Keeps partial results.** The file is saved after every page.
+
+## Run it
+
+You need Python 3.10 or newer and a [Groq API key](https://console.groq.com/keys).
 
 ```bash
+git clone https://github.com/thehaniyaakhtar/VenueScraperAI-Adaptive-Semantic-Extraction-System-for-Web-Scale-Unstructured-Data.git venuescraper
+cd venuescraper
 python -m venv .venv
+.venv\Scripts\activate          # Windows; on Mac/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
 ```
 
-**Windows:**
-```bash
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS/Linux:**
-```bash
-source .venv/bin/activate
-```
-
-### 3. Install Dependencies
+Copy `.env.example` to `.env`, add your key, then:
 
 ```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python main.py                              # Mumbai banquet halls from VenueLook
+python main.py --city mumbai pune delhi     # several cities
+python main.py --url https://example.com/venues --pages 5
 ```
 
-### 4. Install Playwright Browser
+| Option | Meaning |
+| --- | --- |
+| `--city` | One or more cities on VenueLook |
+| `--url` | One or more listing pages from any site, instead of `--city` |
+| `--pages` | Most pages to read for each listing (default 1) |
+| `--page-style` | `query` for `?page=2`, `path` for `/page/2/` |
+| `--output` | File to write (default `venues.csv`) |
+| `--show-browser` | Watch the browser work |
+
+## Output
+
+| Column | Example |
+| --- | --- |
+| `name` | Lotus Banquets |
+| `hall` | Pearl |
+| `location` | Andheri East, Mumbai |
+| `price` | Rs. 850 per plate |
+| `capacity` | 150-1200 |
+| `rating` | 4.7 |
+| `reviews` | 1204 |
+| `description` | Air-conditioned hall with catering and parking |
+
+To collect other details, add a field with a description to `models/venue.py`. The model is
+told about it automatically and it becomes a new column.
+
+## Code
+
+| File | Job |
+| --- | --- |
+| `main.py` | Command line and the page-by-page loop |
+| `config.py` | Model, limits and default site |
+| `models/venue.py` | The fields of a venue, and tidying of values |
+| `utils/scraper_utils.py` | Opening pages and extracting venues |
+| `utils/data_utils.py` | Checking, merging and saving venues |
+
+## Tests
 
 ```bash
-playwright install chromium --with-deps
+python -m unittest discover -s tests
 ```
 
-### 5. Configure API Key
+They run the whole scraper in a real browser against a small local venue site and a stand-in
+for Groq, so no key is needed.
 
-Create a `.env` file in the project root:
+## Limits
 
-```env
-GROQ_API_KEY=your_groq_api_key_here
-```
+- VenueLook shows the same first 30 or so venues whatever page number is requested. Use more
+  cities to get more venues.
+- The name check catches invented venues, not a wrong price or capacity on a real one.
+- Groq's free limits allow roughly one or two pieces of a page per minute.
 
-**Get your Groq API key:**
-1. Visit [Groq Console](https://console.groq.com/)
-2. Sign up/Login
-3. Go to [API Keys](https://console.groq.com/keys)
-4. Create a new API key
-5. Copy and paste it into your `.env` file
+## Responsible use
 
-### 6. Run the Scraper
-
-```bash
-python main.py
-```
-
-## 📊 Output
-
-The scraper generates CSV files with venue data:
-
-- `venue.csv` - Main output file with extracted venues
-- `venues.csv` - Alternative output file
-
-**Sample CSV Structure:**
-```csv
-name,price,capacity,rating,reviews,description,location
-Venue Name 1,Price 1,Capacity 1,1,1,Description of Venue 1,Location 1
-Venue Name 2,Price 2,Capacity 2,2,2,Description of Venue 2,Location 2
-```
-
-## ⚙️ Configuration
-
-### Target Website
-
-Edit `config.py` to change the target website:
-
-```python
-BASE_URL = "https://www.venuelook.com/mumbai/banquet-halls"
-CSS_SELECTOR = "body"
-REQUIRED_KEYS = [
-    "name",
-    "location",
-]
-```
-
-### Pagination
-
-The scraper automatically handles pagination:
-- **Venuelook**: Uses `?page={n}` format
-- **Weddingz**: Uses `/page/{n}/` format
-- **The Knot**: Uses `?page={n}` format
-
-### Browser Settings
-
-Modify `utils/scraper_utils.py` for browser configuration:
-
-```python
-def get_browser_config() -> BrowserConfig:
-    return BrowserConfig(
-        browser_type="chromium",
-        headless=False,  # Set to True for headless mode
-        verbose=True,
-        # ... other settings
-    )
-```
-
-## 🏗️ Project Structure
-
-```
-venuescraper-ai/
-├── main.py                 # Main entry point
-├── config.py              # Configuration settings
-├── requirements.txt       # Python dependencies
-├── .env                   # Environment variables (create this)
-├── models/
-│   ├── __init__.py
-│   └── venue.py          # Venue data model
-├── utils/
-│   ├── __init__.py
-│   ├── scraper_utils.py  # Scraping utilities
-│   └── data_utils.py     # Data processing utilities
-├── venue.csv             # Generated output
-└── README.md             # This file
-```
-
-## 🔧 Advanced Usage
-
-### Custom Venue Fields
-
-Modify `models/venue.py` to add custom fields:
-
-```python
-class Venue(BaseModel):
-    name: str
-    price: str
-    capacity: str
-    rating: int
-    reviews: int
-    description: str
-    location: str
-    # Add your custom fields here
-    amenities: str = ""
-    contact: str = ""
-```
-
-### Multiple Cities
-
-To scrape different cities, update the base URL:
-
-```python
-# For Delhi venues
-BASE_URL = "https://www.venuelook.com/delhi/banquet-halls"
-
-# For Bangalore venues  
-BASE_URL = "https://www.venuelook.com/bangalore/banquet-halls"
-```
-
-### Proxy Support
-
-Add proxy configuration in `utils/scraper_utils.py`:
-
-```python
-def get_browser_config() -> BrowserConfig:
-    return BrowserConfig(
-        # ... other settings
-        proxy="http://username:password@proxy-server:port",
-    )
-```
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-**1. Navigation Errors (ERR_ABORTED)**
-- The target site may be blocking automated requests
-- Try using a proxy or switching to headless mode
-- Consider adding delays between requests
-
-**2. No Venues Extracted**
-- Check if the CSS selector is correct
-- Verify the target website structure hasn't changed
-- Ensure the LLM extraction is working (check GROQ_API_KEY)
-
-**3. Playwright Browser Issues**
-- Reinstall Playwright: `playwright install chromium --force`
-- Check if antivirus is blocking browser execution
-
-**4. API Key Issues**
-- Verify your Groq API key is valid and has sufficient credits
-- Check the `.env` file is in the project root
-- Ensure no extra spaces in the API key
-
-### Debug Mode
-
-Enable verbose logging by setting `verbose=True` in browser config and check the console output for detailed information.
-
-## 📈 Performance
-
-- **Speed**: ~2-3 venues per minute (depends on LLM processing time)
-- **Memory**: ~200MB RAM usage
-- **Network**: Respects rate limits with 2-second delays between pages
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature-name`
-3. Make your changes
-4. Add tests if applicable
-5. Commit your changes: `git commit -m "Add feature"`
-6. Push to the branch: `git push origin feature-name`
-7. Submit a pull request
-
-
-## 🙏 Acknowledgments
-
-- [Crawl4AI](https://github.com/unclecode/crawl4ai) - Web crawling framework
-- [Groq](https://groq.com/) - AI inference platform
-- [Playwright](https://playwright.dev/) - Browser automation
-- [Pydantic](https://pydantic.dev/) - Data validation
-
+The scraper identifies itself, checks each site's `robots.txt`, and waits between pages. It
+doesn't try to get around blocks. Read a site's terms before collecting its data.
